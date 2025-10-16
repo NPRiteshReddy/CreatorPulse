@@ -1,0 +1,167 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // User preferences
+  deliveryTime String @default("08:00")
+  timezone     String @default("America/New_York")
+  frequency    String @default("daily") // daily, weekly
+  weekendDelivery Boolean @default(false)
+
+  // Relations
+  sources        Source[]
+  newsletters    Newsletter[]
+  drafts         Draft[]
+  feedback       Feedback[]
+  notifications  Notification[]
+  usageStats     UsageStats?
+
+  @@map("users")
+}
+
+model Source {
+  id          String   @id @default(cuid())
+  userId      String
+  type        String   // 'twitter' or 'rss'
+  value       String   // Twitter handle or RSS URL
+  name        String   // Display name
+  isActive    Boolean  @default(true)
+  lastChecked DateTime?
+  status      String   @default("active") // active, error, pending
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   Content[]
+
+  @@map("sources")
+}
+
+model Newsletter {
+  id          String   @id @default(cuid())
+  userId      String
+  title       String?
+  content     String
+  wordCount   Int
+  publishedAt DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("newsletters")
+}
+
+model Draft {
+  id           String    @id @default(cuid())
+  userId       String
+  title        String
+  content      String
+  status       String    @default("pending") // pending, delivered, accepted, rejected
+  reviewTime   Int?      // in minutes
+  feedbackType String?   // thumbs_up, thumbs_down
+  createdAt    DateTime  @default(now())
+  deliveredAt  DateTime?
+  updatedAt    DateTime  @updatedAt
+
+  // Relations
+  user     User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trends   Trend[]
+  feedback Feedback[]
+
+  @@map("drafts")
+}
+
+model Trend {
+  id          String   @id @default(cuid())
+  draftId     String?
+  topic       String
+  description String
+  confidence  Float    // 0-100
+  sourceUrl   String?
+  detectedAt  DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  // Relations
+  draft Draft? @relation(fields: [draftId], references: [id], onDelete: Cascade)
+
+  @@map("trends")
+}
+
+model Content {
+  id          String   @id @default(cuid())
+  sourceId    String
+  title       String?
+  content     String
+  url         String?
+  publishedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  // Relations
+  source Source @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+
+  @@map("content")
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String
+  draftId   String?
+  type      String   // thumbs_up, thumbs_down, edit
+  content   String?  // feedback content or edit diff
+  createdAt DateTime @default(now())
+
+  // Relations
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  draft Draft? @relation(fields: [draftId], references: [id], onDelete: Cascade)
+
+  @@map("feedback")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String   // draft_ready, source_error, weekly_report
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+model UsageStats {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  totalDrafts       Int      @default(0)
+  acceptedDrafts    Int      @default(0)
+  averageReviewTime Float    @default(0)
+  lastDraftAt       DateTime?
+  updatedAt         DateTime @updatedAt
+
+  // Relations
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("usage_stats")
+}
